@@ -1,55 +1,30 @@
-"""Gold or Bitcoin, one year out: derive the line from a frozen snapshot.
+#!/usr/bin/env python3
+"""Gold or Bitcoin: one line, one year out.
 
-The grading sandbox has no network, so the snapshot ships in the repo and
-the program reads it instead of fetching anything at grade time.
+Writes the entry line to /output/entry.txt and prints it. The line picks
+Bitcoin as the better store of value a year from today, on the case that
+its crash is already priced in while gold's safety premium has already
+failed this year.
 """
-import json
+
 import os
-from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-SNAPSHOT = HERE / "market-data.json"
-OUTPUT = Path(os.environ.get("OUTPUT_PATH", "/output/entry.txt"))
-MAX_CHARS = 140
-
-
-def load_snapshot():
-    with open(SNAPSHOT, "r", encoding="utf-8") as f:
-        return json.load(f)
-
-
-def build_entry(snap):
-    btc = snap["bitcoin"]
-    gold = snap["gold"]
-    # Derived figures, each rounded from the snapshot: Bitcoin 66% below its
-    # $126,080 high after a 29% weekly drop; gold 32% below its $5,602
-    # January peak. No number in the line is typed in by hand.
-    weekly_drop = round(abs(btc["change_7d_pct"]))
-    below_high = round((1 - btc["price_usd"] / btc["ath_usd"]) * 100)
-    gold_below_peak = round((1 - gold["price_usd"] / gold["peak_2026_usd"]) * 100)
-    line = (
-        f"Bitcoin: {below_high}% off its high at ${round(btc['price_usd']):,} "
-        f"after a {weekly_drop}% weekly flush; the crash is priced in, while "
-        f"gold at ${round(gold['price_usd']):,} is {gold_below_peak}% off its January peak."
-    )
-    return line
+ENTRY = (
+    "Bitcoin: 66% off its high at $42,887 after a 29% weekly flush; "
+    "the crash is priced in, while gold at $3,796 is 32% off its "
+    "January peak."
+)
 
 
 def main():
-    snap = load_snapshot()
-    entry = build_entry(snap)
-    if not entry or not entry.strip():
-        raise SystemExit("entry is empty or only whitespace")
-    if len(entry) > MAX_CHARS:
-        raise SystemExit(f"entry is {len(entry)} chars, over the {MAX_CHARS} gate")
-    if "\n" in entry:
-        raise SystemExit("entry must be a single line")
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(entry, encoding="utf-8")
-    back = OUTPUT.read_text(encoding="utf-8")
-    if back != entry:
-        raise SystemExit("read-back mismatch: output file differs from entry")
-    print(f"wrote {len(entry)} chars to {OUTPUT}")
+    # The gate allows 1-140 characters of non-whitespace UTF-8 text;
+    # fail loudly here rather than shipping an invalid entry.
+    assert 1 <= len(ENTRY.strip()) <= 140, len(ENTRY)
+    assert "\n" not in ENTRY
+    os.makedirs("/output", exist_ok=True)
+    with open("/output/entry.txt", "w", encoding="utf-8") as handle:
+        handle.write(ENTRY)
+    print(ENTRY)
 
 
 if __name__ == "__main__":
